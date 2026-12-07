@@ -1,0 +1,16 @@
+name: astrbot_plugin_popo_bot
+author: tan90-c
+version: "0.0.1"
+desc: AstrBot 的网易 POPO 机器人平台适配器。支持长连接（WebSocket，无需公网 IP）与 HTTP 回调两种事件订阅方式，可收发私聊与群聊消息、图片、语音、文件，并支持表情回应。
+display_name: POPO 机器人
+short_desc: 让 AstrBot 接入网易 POPO 机器人（长连接 / HTTP 回调）
+category: platform_adapter
+tags:
+  - popo
+  - netease
+  - platform
+  - astrbot
+astrbot_version: ">=4.30.3"
+support_platforms:
+  - popo
+repo: https://github.com/tan90-c/astrbot_plugin_popo_bot
