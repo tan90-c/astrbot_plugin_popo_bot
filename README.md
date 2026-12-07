@@ -11,6 +11,7 @@ AstrBot 的网易 POPO 机器人平台适配器。无需修改 AstrBot 核心，
 - 文本 / 富文本 @ / 图片 / 语音 / 文件发送
 - 表情回应（收到消息先贴表情）
 - 主动消息 `send_by_session`
+- QQ 官方机器人兼容模式（实验，见下文）
 
 不依赖 POPO 官方 `popo-oapi-sdk`，只使用 AstrBot 已有的 `aiohttp` 与 `cryptography`。
 
@@ -19,7 +20,7 @@ AstrBot 的网易 POPO 机器人平台适配器。无需修改 AstrBot 核心，
 ### WebUI 上传
 
 1. 打开 AstrBot WebUI → 插件 → 安装插件 → 从文件安装。
-2. 选择本仓库的 zip 包或包含 `metadata.yaml` 的插件压缩包。
+2. 选择包含 `metadata.yaml` 的插件压缩包。
 3. 安装完成后重启 AstrBot。
 
 ### 手动复制
@@ -59,6 +60,22 @@ AstrBot 的网易 POPO 机器人平台适配器。无需修改 AstrBot 核心，
 
 在开发者后台把回调地址填成上面的公网地址，Token 与 AstrBot 中填写的一致。POPO 保存配置时会发 GET 请求校验地址，插件会自动返回 nonce。
 
+## QQ 官方机器人兼容模式（实验）
+
+在平台配置中开启 `compat_qq_official` 后，POPO 事件会以 QQ 官方机器人平台身份进入 AstrBot：
+
+- `event.get_platform_name()` 返回 `qq_official` 或 `qq_official_webhook`。
+- 使用 `filter.platform_adapter_type(PlatformAdapterType.QQOFFICIAL)` 的插件会被触发。
+- 插件通过 `event.send()` 或返回消息结果产生的输出，仍由 POPO 适配器发送。
+- 常见直接调用 `event.bot.api.post_group_message(...)` / `post_c2c_message(...)` 的发送也会被转发到 POPO。
+- `event.message_obj.raw_message` 会提供 `id`、`content`、`group_openid`、`author.user_openid` 等 QQ 风格字段。
+
+限制：
+
+- 不是完整的 QQ SDK 模拟；严格 `isinstance` 检查 botpy 原始消息类型、或直接调用 QQ SDK 私有 HTTP API 的插件可能不兼容。
+- 开启后 `event.get_platform_name()` 不再返回 `popo`，仅适配 POPO 的插件将不会匹配。
+- 建议只作为兼容 QQ 插件的过渡方案，长期仍使用原生 POPO 插件。
+
 ## 环境要求
 
 - AstrBot >= 4.30.3
@@ -78,3 +95,4 @@ AstrBot 的网易 POPO 机器人平台适配器。无需修改 AstrBot 核心，
 - 发送接口请求格式
 - 私聊、群 @、图片解析、@ 发送
 - HTTP 回调签名校验与 AES 解密
+- QQ 兼容模式下平台名、QQ 风格 raw_message 与输出转发

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.2 - 2026-12-08
+
+- 新增 QQ 官方机器人兼容模式（实验）：可将 POPO 事件伪装为 `qq_official` / `qq_official_webhook`，触发仅适配 QQ 官方的插件。
+- 插件输出仍由 POPO 发送；兼容常见 `event.bot.api.post_group_message` / `post_c2c_message` 调用。
+- 增强未知事件、异常消息的容错，避免未处理异常。
+
 ## 0.0.1 - 2026-12-08
 
 - 初始版本。
