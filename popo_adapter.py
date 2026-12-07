@@ -391,7 +391,10 @@ class PopoPlatformAdapter(Platform):
         if not event:
             logger.warning("[POPO-WS] 无法解析事件: %s", message_id)
             return
-        await self._dispatch_event(event)
+        try:
+            await self._dispatch_event(event)
+        except Exception:
+            logger.exception("[POPO-WS] 处理消息失败，已忽略: %s", message_id)
 
     def _is_duplicate(self, message_id: str) -> bool:
         now = time.time()
@@ -476,7 +479,15 @@ class PopoPlatformAdapter(Platform):
             while len(self._seen_events) > 1000:
                 self._seen_events.popitem(last=False)
 
-        abm = await self._convert_message(event_type, data)
+        try:
+            abm = await self._convert_message(event_type, data)
+        except Exception:
+            logger.exception(
+                "[POPO] 消息转换失败，已忽略: event=%s uuid=%s",
+                event_type,
+                data.get("uuid"),
+            )
+            return
         if abm is None:
             return
 
@@ -499,7 +510,9 @@ class PopoPlatformAdapter(Platform):
         self, event_type: str, data: dict
     ) -> AstrBotMessage | None:
         abm = AstrBotMessage()
-        session_type = int(data.get("sessionType") or (3 if "CHAT" in event_type else 1))
+        session_type = self._safe_int(
+            data.get("sessionType"), 3 if "CHAT" in event_type else 1
+        )
         is_group = session_type == 3 or event_type == "IM_CHAT_TO_ROBOT_AT_MSG"
         sender_id = str(data.get("from") or "")
         if not sender_id:
@@ -526,7 +539,7 @@ class PopoPlatformAdapter(Platform):
         if is_group:
             abm.group_id = abm.session_id
 
-        msg_type = int(data.get("msgType") or 0)
+        msg_type = self._safe_int(data.get("msgType"), 0)
         notify = str(data.get("notify") or "")
         message: list[Any] = []
         text_parts: list[str] = []
@@ -637,6 +650,13 @@ class PopoPlatformAdapter(Platform):
             if item.endswith(("@app.robot.popo.com", "@cus.robot.popo.com")):
                 return item
         return str(getattr(self.ws_client, "_robot_uid", "") or "")
+
+    @staticmethod
+    def _safe_int(value: Any, default: int = 0) -> int:
+        try:
+            return int(value)
+        except (TypeError, ValueError):
+            return default
 
     @staticmethod
     def _strip_at_prefix(text: str, at_count: int) -> str:
