@@ -1,4 +1,6 @@
-"""QQ 官方机器人兼容层。
+"""DEPRECATED: QQ 官方机器人兼容层（0.0.3 起不再加载）。
+
+该模块仅作为历史参考保留，插件适配器已不再导入它。
 
 把 POPO 事件包装成 QQ 官方机器人事件，使仅适配 QQ 官方的 AstrBot 插件也能
 按 `PlatformAdapterType.QQOFFICIAL` 匹配；插件产生的输出仍然由 POPO 适配器发送。

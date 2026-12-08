@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import base64
-import copy
 import hashlib
 import hmac
 import json
@@ -78,19 +77,6 @@ POPO_CONFIG_METADATA = {
         "labels": ["长连接（推荐，无需公网 IP）", "HTTP 回调（需要公网可达地址）"],
         "hint": "长连接模式无需公网 IP；HTTP 回调模式需要 POPO 能访问到本机。",
     },
-    "compat_qq_official": {
-        "description": "伪装为 QQ 官方机器人",
-        "type": "bool",
-        "hint": "开启后 POPO 事件会以 QQ 官方机器人平台身份进入 AstrBot，仅适配 QQ 官方的插件也能被触发；插件输出仍由 POPO 发送。仅建议用于兼容 QQ 插件，不作为长期方案。",
-    },
-    "compat_qq_official_mode": {
-        "description": "QQ 官方接入方式",
-        "type": "string",
-        "options": ["qq_official", "qq_official_webhook"],
-        "labels": ["QQ 官方机器人（WebSocket）", "QQ 官方机器人（Webhook）"],
-        "hint": "选择插件使用的 QQ 官方平台类型。大多数插件用 qq_official 即可。",
-        "condition": {"compat_qq_official": True},
-    },
     "robot_id": {
         "description": "机器人 ID",
         "type": "string",
@@ -154,8 +140,6 @@ POPO_CONFIG_METADATA = {
         "app_secret": "",
         "aes_key": "",
         "connection_mode": "long_connection",
-        "compat_qq_official": False,
-        "compat_qq_official_mode": "qq_official",
         "robot_id": "",
         "ack_sticker": "",
         "webhook_host": "0.0.0.0",
@@ -167,6 +151,7 @@ POPO_CONFIG_METADATA = {
     },
     config_metadata=POPO_CONFIG_METADATA,
     adapter_display_name="POPO 机器人",
+    logo_path="logo.png",
     support_streaming_message=False,
 )
 class PopoPlatformAdapter(Platform):
@@ -185,14 +170,6 @@ class PopoPlatformAdapter(Platform):
         self.connection_mode = str(
             platform_config.get("connection_mode") or "long_connection"
         )
-        self.compat_qq_official = bool(
-            platform_config.get("compat_qq_official", False)
-        )
-        self.compat_qq_mode = str(
-            platform_config.get("compat_qq_official_mode") or "qq_official"
-        )
-        if self.compat_qq_mode not in ("qq_official", "qq_official_webhook"):
-            self.compat_qq_mode = "qq_official"
         self.robot_id = str(platform_config.get("robot_id") or "").strip()
         self.ack_sticker = str(platform_config.get("ack_sticker") or "").strip()
         self.webhook_token = str(platform_config.get("webhook_token") or "").strip()
@@ -224,7 +201,6 @@ class PopoPlatformAdapter(Platform):
         self._webhook_runner: web.AppRunner | None = None
         self._seen: OrderedDict[str, float] = OrderedDict()
         self._seen_events: OrderedDict[str, float] = OrderedDict()
-        self._qq_bot: Any = None
 
     def meta(self) -> PlatformMetadata:
         return PlatformMetadata(
@@ -376,41 +352,16 @@ class PopoPlatformAdapter(Platform):
     # ---------------- 接收 ----------------
 
     def create_event(self, message: AstrBotMessage) -> PopoMessageEvent:
-        if self.compat_qq_official:
-            from .popo_qq_compat import (
-                QQCompatBot,
-                QQCompatMessageEvent,
-                QQCompatRawMessage,
-            )
-
-            if self._qq_bot is None:
-                self._qq_bot = QQCompatBot(self)
-            message.raw_message = QQCompatRawMessage(message)
-            meta = copy.copy(self.meta())
-            meta.name = self.compat_qq_mode
-            event = QQCompatMessageEvent(
-                message_str=message.message_str,
-                message_obj=message,
-                platform_meta=meta,
-                session_id=message.session_id,
-                adapter=self,
-                bot=self._qq_bot,
-            )
-        else:
-            event = PopoMessageEvent(
-                message_str=message.message_str,
-                message_obj=message,
-                platform_meta=self.meta(),
-                session_id=message.session_id,
-                adapter=self,
-            )
+        event = PopoMessageEvent(
+            message_str=message.message_str,
+            message_obj=message,
+            platform_meta=self.meta(),
+            session_id=message.session_id,
+            adapter=self,
+        )
 
         raw = message.raw_message or {}
-        is_group_at = (
-            raw.get("_popo_group_at")
-            if isinstance(raw, dict)
-            else getattr(raw, "_popo_group_at", False)
-        )
+        is_group_at = isinstance(raw, dict) and raw.get("_popo_group_at")
         if is_group_at:
             # POPO 只在机器人被 @ 时才推送群消息，直接标记唤醒。
             event.is_wake = True
